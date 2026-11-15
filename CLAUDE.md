@@ -84,7 +84,8 @@ Never compare people or households against each other.
 
 ```
 VISION.md  BRIEF.md  CLAUDE.md
-docs/          APP-SPEC.md, SCHEMA-REVIEW.md, STYLE.md, DOCK.md (the box)
+docs/          APP-SPEC.md, SCHEMA-REVIEW.md, STYLE.md, DOCK.md (the box),
+               BOARD-BRIEF.md (the box's board, for an engineer to quote)
 copy/          strings.json — every user-facing string
 supabase/      migrations/ (applied, tested), functions/ (Edge Functions) and tests/
 scripts/       shape.sh — the style rules, as a check rather than a hope
