@@ -52,7 +52,15 @@ your recommendation between:
   passing Power Delivery through untouched.
 
 We expect (b) to be cheaper and faster to certify, and possibly right for the
-first few hundred boxes. Tell us if we're wrong. Either way:
+first few hundred boxes. Tell us if we're wrong. Two things we know about (b):
+
+- The charger has to be the kind powered by the external brick (DC in), not
+  one that plugs into the wall, or mains comes inside after all.
+- The radio needs power of its own. A USB-C charger puts nothing on a port
+  until a phone is attached, so the board can't run from the ports it
+  measures.
+
+Either way:
 
 - Each slot's port is a **USB-C socket**, and the slot's cable is an ordinary
   cable plugged into it. That way a USB-C-to-Lightning cable serves an older
