@@ -43,13 +43,14 @@
 // (0x40 unless its A0/A1 pads are bridged). A phone counts as in when it is
 // drawing current — which is also what "was it me" on the phone asks. -1: none.
 //
-// As wired now (the ESP32-S3 dev board, 2026-11-07): one INA219 on slot 1,
-// SDA on GPIO 9 and SCL on GPIO 8, the other slots not yet wired.
+// As wired now (the ESP32-S3 boxes, 2026-11-25): an INA219 on every slot, at
+// 0x40, 0x41, 0x44 and 0x45 for slots 1 to 4, with SDA on GPIO 8 and SCL on
+// GPIO 9. Send the box `s` over USB to see which answer and what each reads.
 const int SLOTS = 4;
 const int SLOT_PINS[SLOTS] = {-1, -1, -1, -1};
 const int SLOT_ACTIVE = LOW;
-const int SLOT_INA219[SLOTS] = {0x40, -1, -1, -1};
-const int I2C_SDA = 9, I2C_SCL = 8;
+const int SLOT_INA219[SLOTS] = {0x40, 0x41, 0x44, 0x45};
+const int I2C_SDA = 8, I2C_SCL = 9;
 
 // The INA219's shunt is 0.1 Ω (R100) and reads in steps of 10 µV: 0.1 mA each.
 // Measured on the desk: an empty cable reads about 12 mA, with lone spikes to
@@ -68,7 +69,7 @@ const int AVERAGE_OVER = 10;      // samples, one per 100 ms
 #define COMMAND_UUID   "6e400020-b5a3-f393-e0a9-0000706f7274"
 const int PROTOCOL = 1;
 // Said in every hello, so the pilot can tell which boxes are on which build.
-const char *FIRMWARE = "0.7";
+const char *FIRMWARE = "0.8";
 
 // Slot state bytes. A presence sensor can only say "something is there", and
 // a phone drawing current is charging, so every phone in reads as charging.
@@ -170,8 +171,13 @@ class CommandCallbacks : public NimBLECharacteristicCallbacks {
 //
 // And `i`, for the factory: the box says who it is, as `id Portside-XXXXXXXX`,
 // so scripts/dock-tags.sh can print that box's own card.
+//
+// And `s`, for wiring a slot: every device answering on the sensors' wires,
+// and what each slot's current sensor reads — so "the box doesn't see my
+// phone" is a sensor that isn't there or one that reads nothing, not a guess.
 uint8_t pretend = 0;
 char name[24];                    // Portside-XXXXXXXX, set once in setup()
+void sensors();
 
 void readSerial() {
   while (Serial.available()) {
@@ -179,6 +185,7 @@ void readSerial() {
     if (c >= '1' && c < '1' + SLOTS) pretend ^= (1 << (c - '1'));
     else if (c == '0') pretend = 0;
     else if (c == 'i') Serial.printf("id %s\n", name);
+    else if (c == 's') sensors();
   }
 }
 
@@ -208,6 +215,26 @@ void sampleCurrent() {
     float average = sum / AVERAGE_OVER;
     if (average >= IN_MA) drawing |= (1 << i);
     else if (average < OUT_MA) drawing &= ~(1 << i);
+  }
+}
+
+void sensors() {
+  Serial.printf("sensors: SDA %d, SCL %d. Answering:", I2C_SDA, I2C_SCL);
+  int found = 0;
+  for (int address = 0x08; address < 0x78; address++) {
+    Wire.beginTransmission(address);
+    if (Wire.endTransmission() == 0) { Serial.printf(" 0x%02X", address); found++; }
+  }
+  Serial.println(found ? "" : " nothing");
+  for (int i = 0; i < SLOTS; i++) {
+    if (SLOT_INA219[i] < 0) { Serial.printf("slot %d: no sensor set\n", i + 1); continue; }
+    Wire.beginTransmission(SLOT_INA219[i]);
+    bool there = Wire.endTransmission() == 0;
+    float sum = 0;
+    for (int j = 0; j < AVERAGE_OVER; j++) sum += milliamps[i][j];
+    Serial.printf("slot %d: INA219 at 0x%02X %s, %.0f mA over the last second (in at %.0f), %s\n",
+                  i + 1, SLOT_INA219[i], there ? "answers" : "DOES NOT ANSWER",
+                  sum / AVERAGE_OVER, IN_MA, (drawing & (1 << i)) ? "a phone" : "empty");
   }
 }
 
