@@ -75,15 +75,20 @@ const char *FIRMWARE = "0.8";
 // a phone drawing current is charging, so every phone in reads as charging.
 const uint8_t EMPTY = 0, CHARGING = 1;
 
-// A phone being slid in rocks a sensor on and off; a slot has to say the same
-// thing for this long before it counts.
-const unsigned long SETTLE_MS = 400;
+// How long a slot has to say the same thing before the phones are told.
+// In is quick: a phone being slid in rocks a sensor on and off for a moment.
+// Out is slow, because a phone that hasn't moved can still read as gone: a
+// multi-port charger cuts every port for a second or two when another phone
+// plugs in, and a nearly full phone trickles, dipping under OUT_MA. Told
+// "out", every phone in the box counts down, so a blip is never worth it —
+// and the five seconds the card promises start after this, not instead of it.
+const unsigned long IN_SETTLE_MS = 400;
+const unsigned long OUT_SETTLE_MS = 3000;
 
 NimBLECharacteristic *slotStateChar;
 NimBLECharacteristic *eventChar;
 uint8_t reported = 0;            // what the phones were last told, a bit per slot
-uint8_t seen = 0;                // what the sensors say right now
-unsigned long seenSince = 0;
+unsigned long differsSince[SLOTS];   // when each slot's sensors stopped agreeing with `reported`; 0 while they agree
 
 // Seconds since 1970 at the moment millis() was zero, once a phone has said
 // what time it is. Until then, event times are seconds since power-on.
@@ -289,8 +294,7 @@ void setup() {
   service->createCharacteristic(COMMAND_UUID, NIMBLE_PROPERTY::WRITE | NIMBLE_PROPERTY::WRITE_NR)
          ->setCallbacks(new CommandCallbacks());
 
-  reported = seen = readSlots();
-  seenSince = millis();
+  reported = readSlots();
   publishState();
   // In NimBLE 2.x the server starts its services; advertising would start it
   // anyway, but saying so here keeps the order readable.
@@ -315,13 +319,18 @@ void loop() {
   }
   sampleCurrent();
   uint8_t sensed = readSlots();
-  if (sensed != seen) {
-    seen = sensed;
-    seenSince = millis();
+  uint8_t changed = 0;
+  for (int i = 0; i < SLOTS; i++) {
+    uint8_t bit = 1 << i;
+    if (!((sensed ^ reported) & bit)) { differsSince[i] = 0; continue; }
+    if (!differsSince[i]) differsSince[i] = millis() | 1;  // never 0, which means "agrees"
+    if (millis() - differsSince[i] >= ((sensed & bit) ? IN_SETTLE_MS : OUT_SETTLE_MS)) {
+      changed |= bit;
+      differsSince[i] = 0;
+    }
   }
-  if (seen != reported && millis() - seenSince >= SETTLE_MS) {
-    uint8_t changed = seen ^ reported;
-    reported = seen;
+  if (changed) {
+    reported ^= changed;
     publishState();
     slotStateChar->notify();
     // One event per slot that changed, after the state they add up to.
