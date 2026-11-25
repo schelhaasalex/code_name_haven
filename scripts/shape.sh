@@ -343,6 +343,27 @@ for hit in $(grep -nE '"[^"]+\{place\}' copy/strings.json | cut -d: -f1); do
   bad "copy/strings.json:$hit puts {place} after other words — a box's name reads wrong mid-sentence for half the names people give it; open the line with it, or say \"the box\""
 done
 
+# 26. The station flashes the files in station/firmware/, built from box.ino
+#     by scripts/station-firmware.sh and committed. A change to box.ino
+#     without them would have every box made from then on carry the old
+#     firmware, saying the new version's number or none — and the station
+#     would show no sign of it.
+note "The station flashes the firmware that's in firmware/box"
+manifest=station/firmware/manifest.json
+if [ ! -f "$manifest" ]; then
+  bad "$manifest is missing — run scripts/station-firmware.sh"
+else
+  built=$(sed -n 's/.*"source": "\([0-9a-f]*\)".*/\1/p' "$manifest")
+  [ "$built" = "$(shasum -a 256 firmware/box/box.ino | cut -d' ' -f1)" ] \
+    || bad "station/firmware was built from a different box.ino — run scripts/station-firmware.sh and commit what it writes"
+  version=$(sed -n 's/^const char \*FIRMWARE = "\([^"]*\)".*/\1/p' firmware/box/box.ino)
+  grep -q "\"version\": \"$version\"" "$manifest" \
+    || bad "station/firmware says a different version from box.ino's FIRMWARE ($version)"
+  for part in $(sed -n 's/.*"file": "\([^"]*\)".*/\1/p' "$manifest"); do
+    [ -f "station/firmware/$part" ] || bad "station/firmware/$part is in the manifest but not beside it"
+  done
+fi
+
 echo
 if [ "$FAIL" -eq 0 ]; then
   echo "Shape is fine."

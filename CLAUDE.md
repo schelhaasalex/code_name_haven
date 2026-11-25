@@ -89,7 +89,9 @@ copy/          strings.json — every user-facing string
 supabase/      migrations/ (applied, tested), functions/ (Edge Functions) and tests/
 scripts/       shape.sh — the style rules, as a check rather than a hope
                generate.sh — the project, with a build number nobody has to remember
-               dock-tags.sh — the factory station: flash a box, print its card (card/); boxes.csv
+               dock-tags.sh — the factory on a Mac: flash a box, print its card (card/); boxes.csv
+               station-firmware.sh — the firmware the station flashes, into station/firmware/
+station/       the station: a page in Chrome that flashes a box and prints its card
 firmware/      box/box.ino — the box's Bluetooth radio and slot sensors (ESP32)
 ReclaimKit/    shared Swift package: models, data, the box, copy, design
                — and Tests/, which is where anything testable belongs
@@ -168,7 +170,7 @@ it still doesn't belong in git.
 ## The database
 
 ```sh
-supabase/tests/run.sh      # 151 assertions, in 24 blocks, on a scratch Postgres
+supabase/tests/run.sh      # 169 assertions, in 25 blocks, on a scratch Postgres
 node --test supabase/tests/apns.test.ts   # the Live Activity push, signed and checked offline
 ```
 
@@ -243,6 +245,7 @@ scripts/shape.sh      # about a second, no toolchain, no network
 | Only the daily nudge sends a notification, and silently | One file schedules them, asking iOS for alerts alone. A buzz that makes someone pick up their phone is the app becoming the problem |
 | Nobody's reason reaches the lock screen | What someone's time is for is theirs. The Live Activity is face up in a box the whole room can see, and the daily nudge lands on a phone lying wherever it was left, so its lines name the box and nothing else |
 | A box's name never sits inside a sentence | People name it "The Schelhaas Box", "Schelhaas box" or "Grandma's", and no word in front reads right for all three: "in The Schelhaas Box", "in the Grandma's". It opens a line or stands alone; sentences say "the box" |
+| The station flashes the firmware that's in `firmware/box` | `station/firmware/` is built and committed, not made on the server; a `box.ino` changed without it would have every box made from then on carry the old firmware, and nothing on the page would say so |
 | Every link the app makes opens it | The site claims every path but the home page. Phones cache `apple-app-site-association` for days, apart from the app, and a path added later (`/d/`, the slot links' first home) opened Safari until that cache refreshed |
 
 It runs in CI on every pull request, and from a `Stop` hook in

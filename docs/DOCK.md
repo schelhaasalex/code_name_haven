@@ -48,6 +48,32 @@ fine, production cards wait for it.
 
 ### At the factory
 
+**The station** is a page: Chrome or Edge on any computer, a box plugged in
+by its USB port, and a passcode. It writes the firmware, asks the box who it
+is, and shows its card to print. Everything it needs is in `station/`:
+
+- **The firmware** is `station/firmware/`, built by
+  `scripts/station-firmware.sh` on a Mac set up as in "Flashing it" and
+  committed. Run it after any change to `firmware/box`; `scripts/shape.sh`
+  fails until it has been.
+- **The keys** are kept in Supabase (`ops.cards`, migration 0026), not on
+  the computer that made them. The server mints each box's secret, once: a
+  box asked for again gets the card it already has, so two people at two
+  stations can't give one box two keys, and any station can print a lost
+  card again. Nothing reaches them but the `station` Edge Function, which
+  checks the passcode (`STATION_PASSCODE`, a secret set in the dashboard).
+- **"Update its firmware only"** never touches the keys: for a box that is
+  already someone's. A box whose card was made before the station is in
+  `ops.cards` with no code, and the station refuses to make it another.
+- **The site** is the Vercel project `reclaim-station`, root `station/`,
+  built by `station/build.sh` from `SUPABASE_URL`, `project.yml`'s
+  `LINK_DOMAIN`, the card below and the app's fonts. Its own address, apart
+  from the link site, which claims every path for the app.
+
+The script below does the same on a Mac, keeping keys in `boxes.csv` instead.
+Use one or the other for a batch, not both: a box carded by each would have
+two keys.
+
 One command per finished box, on a Mac with the box plugged in over USB:
 
 ```sh

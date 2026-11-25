@@ -1,0 +1,13 @@
+{
+  "version": "0.7",
+  "source": "cd5f1f72b4cdb32b36e3103a0a78620dcb096f30d302881f9d5740e2aec002bb",
+  "fqbn": "esp32:esp32:esp32s3:CDCOnBoot=cdc",
+  "connections": 5,
+  "flash": { "mode": "dio", "freq": "80m", "size": "4MB" },
+  "parts": [
+    { "address": 0, "file": "bootloader.bin" },
+    { "address": 32768, "file": "partitions.bin" },
+    { "address": 57344, "file": "boot_app0.bin" },
+    { "address": 65536, "file": "app.bin" }
+  ]
+}

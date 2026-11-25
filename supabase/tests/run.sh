@@ -48,6 +48,7 @@ psql -v ON_ERROR_STOP=1 -q -d "$DB" \
   -f "$ROOT/supabase/migrations/0022_box_stages.sql" \
   -f "$ROOT/supabase/migrations/0023_gathering_count.sql" \
   -f "$ROOT/supabase/migrations/0024_box_only.sql" \
-  -f "$ROOT/supabase/migrations/0025_box_codes.sql"
+  -f "$ROOT/supabase/migrations/0025_box_codes.sql" \
+  -f "$ROOT/supabase/migrations/0026_station.sql"
 
 psql -v ON_ERROR_STOP=1 -q -d "$DB" -f "$ROOT/supabase/tests/01_schema_test.sql"

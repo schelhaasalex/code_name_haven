@@ -1,0 +1,10 @@
+{
+  "buildCommand": "sh build.sh",
+  "outputDirectory": "public",
+  "headers": [
+    { "source": "/(.*)", "headers": [
+      { "key": "Cache-Control", "value": "no-cache" },
+      { "key": "X-Robots-Tag", "value": "noindex" }
+    ] }
+  ]
+}

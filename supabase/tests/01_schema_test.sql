@@ -1074,4 +1074,67 @@ begin
   perform auth.logout();
   raise notice 'PASS 32  a lost card: a member''s code pairs for an hour, and never makes a box';
 end $$;
+do $$
+declare
+  v_first  record;
+  v_again  record;
+  v_old    record;
+  v_failed boolean;
+  v_secret text;
+  v_user   uuid := 'c0dec0de-c0de-c0de-c0de-c0dec0de0101';
+begin
+  -- A box's first card is made, in the shape a phone reads.
+  select * into v_first from app.station_card('0aceC38d', 'links.example.test', 'Sam', '0.7');
+  assert v_first.fresh, 'the first card for a box is new';
+  assert v_first.code ~ '^https://links\.example\.test/p/[A-Za-z0-9_-]{43}\?b=0ACEC38D$',
+    format('a card is the box''s link, its id upper case, got %s', v_first.code);
+  assert v_first.made_by = 'Sam', 'and says who made it';
+
+  -- Asked again, it is the same card: a box never gets a second key.
+  select * into v_again from app.station_card('0ACEC38D', 'links.example.test', 'Alex', '0.8');
+  assert not v_again.fresh and v_again.code = v_first.code, 'the same box gets the same card';
+  assert v_again.made_by = 'Sam', 'still made by whoever made it first';
+  assert (select printed from ops.cards where box = '0ACEC38D') = 2, 'each printing is counted';
+  assert (select count(*) from ops.cards) = 1, 'one row per box';
+
+  -- A box whose card was made before the station: it has one, so no new one.
+  insert into ops.cards (box, code) values ('0ACE2CE1', null);
+  select * into v_old from app.station_card('0ACE2CE1', 'links.example.test');
+  assert v_old.code is null and not v_old.fresh, 'a box with an older card gets nothing new';
+
+  -- Not a box, not a domain.
+  v_failed := false;
+  begin perform app.station_card('Portside', 'links.example.test');
+  exception when invalid_parameter_value then v_failed := true; end;
+  assert v_failed, 'a box id is eight hex digits';
+  v_failed := false;
+  begin perform app.station_card('11223344', 'evil.test/x?');
+  exception when invalid_parameter_value then v_failed := true; end;
+  assert v_failed, 'a domain is a host name';
+
+  -- The list says which have been set up: a place made from the card.
+  assert not (select set_up from app.station_cards() where box = '0ACEC38D'), 'not set up before a scan';
+  insert into auth.users (id, email) values (v_user, 'station@example.test');
+  insert into profiles (id) values (v_user);
+  perform auth.login(v_user);
+  v_secret := substring(v_first.code from '/p/([A-Za-z0-9_-]+)');
+  perform app.dock_place(v_secret, 'station-heron');
+  perform auth.logout();
+  assert (select set_up from app.station_cards() where box = '0ACEC38D'), 'set up once its card is scanned';
+  assert not (select has_key from app.station_cards() where box = '0ACE2CE1'), 'an older card has no key kept';
+
+  -- Only the Edge Function's role reaches any of it.
+  assert not has_function_privilege('anon', 'public.station_card(text, text, text, text)', 'execute'), 'anon makes no card';
+  assert not has_function_privilege('authenticated', 'public.station_card(text, text, text, text)', 'execute'), 'nor does a phone';
+  assert not has_function_privilege('authenticated', 'public.station_cards()', 'execute'), 'nor lists them';
+  assert has_function_privilege('service_role', 'public.station_card(text, text, text, text)', 'execute'), 'the station does';
+  set local role authenticated;
+  v_failed := false;
+  begin perform 1 from ops.cards limit 1;
+  exception when insufficient_privilege then v_failed := true; end;
+  assert v_failed, 'no phone reads the keys';
+  reset role;
+
+  raise notice 'PASS 33  the station: one card per box, kept centrally, and only the station reads them';
+end $$;
 do $$ begin raise notice '--- all assertions held ---'; end $$;
