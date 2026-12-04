@@ -194,7 +194,8 @@ public enum Box {
     /// enough to check a message. Fifteen felt like the app hadn't noticed.
     public static let outGrace: TimeInterval = 5
 
-    /// A slot emptied `outGrace` ago, and this phone was in the box. If it's
+    /// A slot emptied, and this phone was in the box: asked as the box says
+    /// so, before any countdown, and again `outGrace` later. If it's
     /// charging, it was somebody else's — or this one, back already.
     public static func hasLeft(docked: Bool, charging: Bool) -> Bool {
         docked && !charging

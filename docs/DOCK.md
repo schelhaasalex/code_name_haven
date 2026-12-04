@@ -143,8 +143,11 @@ evening is at whichever one it was.
    and the box's signal is strong (`Box.nearby`, -60). A phone already on the
    bedside charger, or charging in another room, is not the one.
 3. That phone starts the evening at the box's place. Nobody touches anything.
-4. A slot empties. Every phone in the box wakes, waits five seconds
-   (`Box.outGrace`), and the one that still isn't charging ends its evening.
+4. A slot reads empty for three seconds (`OUT_SETTLE_MS`: a multi-port
+   charger cuts every port for a moment when a phone plugs in, and a full
+   phone trickles). Every phone in the box wakes; those still charging
+   weren't it. The one that isn't counts down five seconds (`Box.outGrace`)
+   and ends its evening unless it's back.
 
 A swiped-away app can't be woken over Bluetooth, and nothing else opens it
 now (known gaps, above).
@@ -222,7 +225,9 @@ current sensor is only asked whether the phone is drawing.
 4. Set `SLOT_PINS` and `SLOT_INA219` for your wiring, then flash. The one on
    the desk now is an ESP32-S3 dev board (FQBN
    `esp32:esp32:esp32s3:CDCOnBoot=cdc`, so the serial monitor works over its
-   USB port) with one INA219 on slot 1. On a XIAO ESP32-C3 the defaults are
+   USB port) with an INA219 on every slot (0x40, 0x41, 0x44, 0x45; SDA on GPIO 8, SCL
+   on 9). Send it `s` over USB to see which sensors answer and what each
+   slot reads — the first thing to try when a box doesn't see a phone. On a XIAO ESP32-C3 the defaults are
    D1–D4; keep sensors off D0, D8 and D9, which the chip reads at boot. Fit
    the antenna that comes with it: without it the range is a few centimetres. The serial monitor at 115200
    prints each event as it's sent, and takes `1`–`4` to fill or empty a slot

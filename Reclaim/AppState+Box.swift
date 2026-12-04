@@ -84,7 +84,10 @@ extension AppState {
             await maybeIn(filled, at: place, rssi: rssi)
         } else if !filled.isEmpty, leavingUntil != nil {
             await maybeBack()
-        } else if !emptied.isEmpty, DockSlot.current != nil {
+        } else if !emptied.isEmpty,
+                  Box.hasLeft(docked: DockSlot.current != nil, charging: ChargingWatch.shared.isCharging) {
+            // A phone still charging wasn't the one that came out: with two
+            // in the box, the other one leaving isn't a countdown here.
             await leaving()
         }
     }
